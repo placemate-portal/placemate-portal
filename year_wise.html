@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=<device-width>, initial-scale=1.0">
+  <title>PlaceMate - ISE Placement Information Portal</title>
+  <link rel="stylesheet" href="style.css">
+
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="header-content">
+      <div>
+        <img src="https://cache.careers360.mobi/media/colleges/social-media/logo/Logo_of_Basaveshwar_Commerce_College_Bagalkot_Logo.png" alt="Basaveshwar Commerce College Logo">
+      </div>
+      <div class="header-text">
+        <h1>Basaveshwar Engineering College</h1>
+        <h2>Department of Information Science and Engineering</h2>
+        <div class="portal-name">
+          <h3>PlaceMate – ISE Placement Information Portal</h3>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="index.html">Home</a></li>
+            <li><a href="year_wise.html">Placement Records</a></li>
+            <li><a href="company_wise.html">Companies</a></li>
+            <li><a href="login.html">Admin</a></li>
+            <li><a href="#about-us">About Us</a></li>
+    </ul>
+  </nav>
+  <br>
+
+  <section id="home" class="welcome-section">
+            <h1>Placement Details</h1> 
+        </section>
+
+  <!-- Filter + Search + Sort Section -->
+  <div class="filter-section d-flex justify-content-between">
+    <div>
+      <!-- Dropdown instead of buttons -->
+      <select id="yearFilter" onchange="filterYear(this.value)">
+        <option value="all">All</option>
+        <option value="2020">2020</option>
+        <option value="2021">2021</option>
+        <option value="2022">2022</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+      </select>
+    </div>
+    <div class="search-sort">
+      <input type="text" id="searchBox" placeholder="Search by Name/Company" onkeyup="searchTable()">
+      <select id="sortOption" onchange="sortTable()">
+        <option value="">Sort By</option>
+        <option value="salaryAsc">Salary (Low → High)</option>
+        <option value="salaryDesc">Salary (High → Low)</option>
+        <option value="yearAsc">Year (Ascending)</option>
+        <option value="yearDesc">Year (Descending)</option>
+      </select>
+    </div>
+  </div>
+
+
+  <div id="loader" class="loader"></div>
+  <!-- Student Placement Table -->
+  <table id="placementTable" class="table table-bordered table-striped mt-3" style="display: none;">
+    <thead>
+      <tr style="text-align: center;">
+        <th>USN</th>
+        <th>Name</th>
+        <th>Year</th>
+        <th>Company</th>
+        <th>Salary</th>
+        <th>Offer Letter</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Data fetched from Google Sheets -->
+    </tbody>
+  </table>
+
+  <script>
+const scriptURL = "https://script.google.com/macros/s/AKfycbyt15XuD2EYt2mA2lsoAQmJUQl38XGMoQjzEcu4NFxThzCy59UkXOd1LhF4VrlU1xjknA/exec";
+
+let allData = [];
+let currentYear = "all";
+let currentSearch = "";
+let currentSort = "";
+
+const loader = document.getElementById('loader');
+const table = document.getElementById('placementTable');
+
+fetch(scriptURL)
+  .then(response => {
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
+  })
+  .then(data => {
+    allData = (data || []).map(row => {
+      return {
+        usn: (row.usn || "").trim(),
+        name: (row.name || "").trim(),
+        year: (row.year || "").toString().trim(),
+        company: (row.company || "").trim(),
+        salary: (row.salary || "").trim(),
+        offerLetter: (row.offerLetter || "").trim()
+      };
+    });
+
+    loader.style.display = 'none';
+    table.style.display = 'table';
+    applyFilters();
+  })
+  .catch(error => {
+    console.error("Error fetching data from Google Apps Script:", error);
+    alert("⚠ Unable to fetch data. Please check console for details.");
+  });
+
+function renderTable(rows) {
+  const tbody = table.querySelector('tbody');
+  tbody.innerHTML = "";
+
+  if (rows.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="6" style="text-align:center; font-weight:500;">No records found.</td>`;
+    tbody.appendChild(tr);
+    return;
+  }
+
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${row.usn}</td>
+      <td>${row.name}</td>
+      <td>${row.year}</td>
+      <td>${row.company}</td>
+      <td>${row.salary}</td>
+      <td>${row.offerLetter ? `<a href="${row.offerLetter}" target="_blank">View</a>` : 'Not Available'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+
+function applyFilters() {
+  let result = [...allData];
+
+  // ✅ Year filter
+  if (currentYear !== "all") {
+    result = result.filter(r => r.year === currentYear);
+  }
+
+  // ✅ Search filter (Name, Company, and USN)
+  const q = currentSearch.toLowerCase().trim();
+  if (q) {
+    result = result.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      r.company.toLowerCase().includes(q) ||
+      r.usn.toLowerCase().includes(q)
+    );
+  }
+
+  // ✅ Sorting (includes salary parsing for multiple salary cases)
+  if (currentSort === "salaryAsc") {
+    result.sort((a, b) => getMaxSalary(a.salary) - getMaxSalary(b.salary));
+  } else if (currentSort === "salaryDesc") {
+    result.sort((a, b) => getMaxSalary(b.salary) - getMaxSalary(a.salary));
+  } else if (currentSort === "yearAsc") {
+    result.sort((a, b) => a.year.localeCompare(b.year));
+  } else if (currentSort === "yearDesc") {
+    result.sort((a, b) => b.year.localeCompare(a.year));
+  }
+
+  renderTable(result);
+}
+
+// Helper function to safely extract max numeric salary from strings like "4 LPA | 3.6 LPA"
+function getMaxSalary(s) {
+  if (!s) return 0;
+  const nums = s.split('|')
+    .map(v => parseFloat(v.replace(/[^\d.]/g, '')))
+    .filter(n => !isNaN(n));
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+
+function filterYear(year) {
+  currentYear = year;
+  applyFilters();
+}
+
+function searchTable() {
+  currentSearch = document.getElementById("searchBox").value;
+  applyFilters();
+}
+
+function sortTable() {
+  currentSort = document.getElementById("sortOption").value;
+  applyFilters();
+}
+</script>
+
+
+</body>
+</html>
